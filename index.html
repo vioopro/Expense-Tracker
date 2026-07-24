@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Liquid Spend - Mobile Expense Tracker (INR ₹)</title>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Ambient Liquid Mesh Background Blobs -->
+  <div class="ambient-bg">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="blob blob-4"></div>
+  </div>
+
+  <!-- Mobile App Container Shell -->
+  <div class="app-container">
+    
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="logo-icon" id="logo-icon-container">✨</div>
+        <div class="brand-text">
+          <h1>Liquid Spend</h1>
+          <p class="subtitle">Smart Personal Expenses</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="sync-status-btn" class="status-pill status-offline" title="Google Sheets Connection Settings">
+          <span class="status-dot"></span>
+          <span class="status-text" id="status-label">Local Mode</span>
+        </button>
+        <button id="settings-btn" class="icon-btn glass-btn" title="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top Dashboard Summary Cards (100% Expense Focus) -->
+    <section class="dashboard-section">
+      <!-- Primary Focus Card (Monthly Spend) -->
+      <div class="glass-card main-summary-card">
+        <div class="card-glow"></div>
+        <div class="card-header-row">
+          <span class="card-label">Total Monthly Spend</span>
+          <span class="month-badge" id="current-month-label">July 2026</span>
+        </div>
+        <div class="amount-display">
+          <span class="currency-symbol">₹</span>
+          <span id="monthly-spend-amount" class="main-amount">0.00</span>
+        </div>
+        <div class="card-footer-info">
+          <span class="stats-badge" id="monthly-count-badge">0 transactions this month</span>
+        </div>
+      </div>
+
+      <!-- Sub-Summary Section (Today & This Year) -->
+      <div class="sub-summary-grid">
+        <div class="glass-card sub-card">
+          <div class="sub-card-icon" data-emoji="📅">📅</div>
+          <div class="sub-card-content">
+            <span class="sub-card-label">Today's Spend</span>
+            <div class="sub-card-amount">
+              <span class="sub-currency">₹</span>
+              <span id="today-spend-amount">0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card sub-card">
+          <div class="sub-card-icon" data-emoji="📊">📊</div>
+          <div class="sub-card-content">
+            <span class="sub-card-label">This Year's Spend</span>
+            <div class="sub-card-amount">
+              <span class="sub-currency">₹</span>
+              <span id="year-spend-amount">0.00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs Switcher -->
+    <div class="tab-switcher glass-card">
+      <button class="tab-btn active" data-tab="add-tab">
+        <span class="tab-icon" data-emoji="➕">➕</span>
+        <span>New Expense</span>
+      </button>
+      <button class="tab-btn" data-tab="history-tab">
+        <span class="tab-icon" data-emoji="📜">📜</span>
+        <span>Activity Feed</span>
+      </button>
+      <button class="tab-btn" data-tab="analytics-tab">
+        <span class="tab-icon" data-emoji="📊">📊</span>
+        <span>Analytics</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: Expense Entry Form -->
+    <div id="add-tab" class="tab-content active-tab">
+      <section class="form-section">
+        <div class="glass-card form-card">
+          <div class="card-title-row">
+            <h2>Add New Expense</h2>
+            <button type="button" id="manage-categories-btn" class="text-link-btn">+ New Category</button>
+          </div>
+
+          <form id="expense-form" autocomplete="off">
+            <!-- Date Selector -->
+            <div class="form-group">
+              <label for="expense-date">Date</label>
+              <div class="input-glass-wrapper">
+                <span class="input-icon" data-emoji="📆">📆</span>
+                <input type="date" id="expense-date" required>
+              </div>
+            </div>
+
+            <!-- Amount Field -->
+            <div class="form-group">
+              <label for="expense-amount">Amount (INR ₹)</label>
+              <div class="input-glass-wrapper amount-wrapper">
+                <span class="currency-prefix">₹</span>
+                <input type="number" id="expense-amount" step="0.01" min="0.01" placeholder="0.00" required>
+              </div>
+            </div>
+
+            <!-- Category Selector -->
+            <div class="form-group">
+              <label for="expense-category">Category</label>
+              <div class="input-glass-wrapper">
+                <select id="expense-category" required>
+                  <!-- Populated dynamically -->
+                </select>
+                <span class="select-arrow">▼</span>
+              </div>
+            </div>
+
+            <!-- Note Field -->
+            <div class="form-group">
+              <label for="expense-note">Note <span class="optional-tag">(Optional)</span></label>
+              <div class="input-glass-wrapper">
+                <span class="input-icon" data-emoji="✍️">✍️</span>
+                <input type="text" id="expense-note" placeholder="e.g. Petrol fill-up, Swiggy, Electricity..." maxlength="60">
+              </div>
+            </div>
+
+            <!-- Action Button -->
+            <button type="submit" id="add-expense-btn" class="primary-btn">
+              <span class="btn-text">Add Expense</span>
+              <span class="btn-shine"></span>
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tab 2: Expense Activity Feed -->
+    <div id="history-tab" class="tab-content">
+      <section class="activity-section">
+        <div class="glass-card filter-card">
+          <div class="search-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="Search petrol, grocery, food...">
+          </div>
+          <div class="filter-row">
+            <select id="category-filter" class="mini-select">
+              <option value="ALL">All Categories</option>
+            </select>
+            <select id="time-filter" class="mini-select">
+              <option value="ALL">All Time</option>
+              <option value="THIS_MONTH" selected>This Month</option>
+              <option value="THIS_YEAR">This Year</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="feed-header">
+          <h3>Recent Expenses</h3>
+          <span id="feed-count-tag" class="count-pill">0 items</span>
+        </div>
+
+        <div id="activity-feed-list" class="activity-feed">
+          <!-- Dynamically populated transaction cards -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Tab 3: Analytics -->
+    <div id="analytics-tab" class="tab-content">
+      <section class="analytics-section">
+        <div class="glass-card analytics-summary-card">
+          <h3>Category Spending Breakdown</h3>
+          <p class="analytics-subtitle">Where your money went this month</p>
+
+          <div id="analytics-progress-container" class="analytics-list">
+            <!-- Dynamically populated category progress bars -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tab 4: Credit & Income Vault -->
+    <div id="vault-tab" class="tab-content">
+      <section class="vault-section">
+        <!-- Top Credit Summary Card -->
+        <div class="glass-card credit-summary-card vault-summary-top">
+          <div class="vault-summary-header">
+            <span class="vault-crown">💼</span>
+            <div>
+              <span class="card-label">Total Monthly Credit</span>
+              <div class="credit-amount-display">
+                <span class="credit-currency">₹</span>
+                <span id="monthly-credit-amount" class="credit-main-amount">0.00</span>
+              </div>
+              <span class="stats-badge" id="credit-count-badge">0 credit entries this month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add New Credit Form -->
+        <div class="glass-card form-card">
+          <div class="card-title-row">
+            <h2>Add Credit Entry</h2>
+            <span class="vault-badge-tag">Paisa Aaya 🟢</span>
+          </div>
+          <form id="credit-form" autocomplete="off">
+            <div class="form-group">
+              <label for="credit-date">Date</label>
+              <div class="input-glass-wrapper">
+                <span class="input-icon" data-emoji="📆">📆</span>
+                <input type="date" id="credit-date" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="credit-amount">Amount Credited (INR ₹)</label>
+              <div class="input-glass-wrapper amount-wrapper">
+                <span class="currency-prefix income-prefix">₹</span>
+                <input type="number" id="credit-amount" step="0.01" min="0.01" placeholder="0.00" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="credit-category">Credit Category</label>
+              <div class="input-glass-wrapper">
+                <select id="credit-category" required>
+                  <!-- Populated dynamically -->
+                </select>
+                <span class="select-arrow">▼</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="credit-note">Note <span class="optional-tag">(Optional)</span></label>
+              <div class="input-glass-wrapper">
+                <span class="input-icon" data-emoji="✍️">✍️</span>
+                <input type="text" id="credit-note" placeholder="e.g. Salary, Paytm refund, Client payment..." maxlength="60">
+              </div>
+            </div>
+
+            <button type="submit" class="primary-btn credit-submit-btn">
+              <span class="btn-text">+ Add Credit Entry</span>
+              <span class="btn-shine"></span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Credit Activity Feed -->
+        <div class="glass-card">
+          <div class="credit-feed-header">
+            <h3>Credit History</h3>
+            <span id="credit-feed-count" class="count-pill">0 items</span>
+          </div>
+          <div id="credit-activity-feed-list" class="activity-feed">
+            <!-- Dynamically populated credit entries -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Discrete Ledger Footer Button -->
+    <footer class="app-footer">
+      <button id="ledger-btn" class="secret-vault-badge" title="Private Ledger">
+        <span class="secret-icon">📋</span>
+        <span class="secret-text">Ledger</span>
+      </button>
+    </footer>
+
+  </div> <!-- End App Container -->
+
+  <!-- Modal: Edit Expense -->
+  <div id="edit-modal" class="modal-overlay">
+    <div class="glass-card modal-container">
+      <div class="modal-header">
+        <h3>Edit Expense</h3>
+        <button class="close-modal-btn" data-close="edit-modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="edit-expense-form">
+          <input type="hidden" id="edit-tx-id">
+
+          <div class="form-group">
+            <label for="edit-expense-date">Date</label>
+            <div class="input-glass-wrapper">
+              <input type="date" id="edit-expense-date" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-expense-amount">Amount (INR ₹)</label>
+            <div class="input-glass-wrapper amount-wrapper">
+              <span class="currency-prefix">₹</span>
+              <input type="number" id="edit-expense-amount" step="0.01" min="0.01" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-expense-category">Category</label>
+            <div class="input-glass-wrapper">
+              <select id="edit-expense-category" required></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-expense-note">Note</label>
+            <div class="input-glass-wrapper">
+              <input type="text" id="edit-expense-note" placeholder="Transaction note" maxlength="60">
+            </div>
+          </div>
+
+          <div class="modal-btn-row">
+            <button type="submit" class="primary-btn">Save Changes</button>
+            <button type="button" id="delete-edit-tx-btn" class="danger-btn">Delete Expense</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Category Management -->
+  <div id="category-modal" class="modal-overlay">
+    <div class="glass-card modal-container">
+      <div class="modal-header">
+        <h3>Category Manager</h3>
+        <button class="close-modal-btn" data-close="category-modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="custom-category-form">
+          <div class="form-group">
+            <label>Select Emoji (iOS / Samsung HD Package)</label>
+            <div class="emoji-category-tabs" id="emoji-cat-tabs">
+              <button type="button" class="emoji-tab-btn active" data-cat="all">All</button>
+              <button type="button" class="emoji-tab-btn" data-cat="fuel">⛽ Fuel & Car</button>
+              <button type="button" class="emoji-tab-btn" data-cat="food">🍔 Food</button>
+              <button type="button" class="emoji-tab-btn" data-cat="bills">⚡ Bills</button>
+              <button type="button" class="emoji-tab-btn" data-cat="life">🛍️ Style</button>
+              <button type="button" class="emoji-tab-btn" data-cat="money">💰 Money</button>
+            </div>
+            <div class="emoji-selector-grid" id="emoji-picker-grid"></div>
+            <div class="input-glass-wrapper custom-emoji-wrapper">
+              <span class="input-icon" id="selected-emoji-preview">⛽</span>
+              <input type="text" id="custom-emoji-input" placeholder="Or type any emoji (e.g. ⛽)" maxlength="4" value="⛽">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="category-name-input">Category Name</label>
+            <div class="input-glass-wrapper">
+              <input type="text" id="category-name-input" placeholder="e.g. Petrol, Bike Fuel, Swiggy..." required maxlength="30">
+            </div>
+          </div>
+
+          <button type="submit" class="primary-btn">Create Category</button>
+        </form>
+
+        <hr class="glass-divider">
+
+        <h4 class="sub-heading">Existing Categories</h4>
+        <div id="categories-list-chips" class="categories-chips-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Google Sheets Settings -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="glass-card modal-container settings-modal-container">
+      <div class="modal-header">
+        <h3>Google Sheets Sync Settings</h3>
+        <button class="close-modal-btn" data-close="settings-modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="settings-intro">
+          <p>Sync all your expenses & credit entries directly into your personal <strong>Google Spreadsheet</strong> automatically in <strong>INR (₹)</strong>!</p>
+        </div>
+
+        <form id="settings-form">
+          <div class="form-group">
+            <label for="apps-script-url">Google Apps Script Web App URL</label>
+            <div class="input-glass-wrapper">
+              <span class="input-icon">🔗</span>
+              <input type="url" id="apps-script-url" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <p class="field-help">Leave empty for local storage mode.</p>
+          </div>
+
+          <div class="settings-actions">
+            <button type="submit" class="primary-btn">Save Settings</button>
+            <button type="button" id="test-sync-btn" class="secondary-btn">Test Connection</button>
+          </div>
+        </form>
+
+        <hr class="glass-divider">
+
+        <div class="setup-guide-accordion">
+          <button id="toggle-guide-btn" class="accordion-header">
+            <span>📖 How to set up Google Apps Script (1 min setup)</span>
+            <span class="accordion-arrow">▼</span>
+          </button>
+          
+          <div id="guide-content" class="accordion-body hidden">
+            <ol class="setup-steps">
+              <li>Open a new <a href="https://sheets.new" target="_blank" rel="noopener">Google Sheet</a>.</li>
+              <li>Go to <strong>Extensions &gt; Apps Script</strong>.</li>
+              <li>Delete all existing text and paste the script below:</li>
+            </ol>
+
+            <div class="code-box-wrapper">
+              <button id="copy-script-btn" class="copy-btn">Copy Code</button>
+              <pre><code id="apps-script-code-snippet">function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["ID", "Type", "Date", "Category", "Emoji", "Note", "Amount (₹)", "Timestamp"]);
+    }
+    var data = JSON.parse(e.postData.contents);
+    sheet.appendRow([
+      data.id || "",
+      data.type || "DEBIT",
+      data.date || "",
+      data.category || "",
+      data.emoji || "",
+      data.note || "",
+      data.amount || 0,
+      new Date().toISOString()
+    ]);
+    return ContentService.createTextOutput(JSON.stringify({result: "success"}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(error) {
+    return ContentService.createTextOutput(JSON.stringify({result: "error", error: error.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  return ContentService.createTextOutput("Liquid Expense Tracker Backend Active!");
+}</code></pre>
+            </div>
+
+            <ol class="setup-steps" start="4">
+              <li>Click <strong>Deploy &gt; New deployment</strong>.</li>
+              <li>Select type: <strong>Web app</strong>.</li>
+              <li>Set <em>Execute as</em>: <strong>Me</strong>.</li>
+              <li>Set <em>Who has access</em>: <strong>Anyone</strong>.</li>
+              <li>Click <strong>Deploy</strong> and copy the <strong>Web App URL</strong> into the field above!</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

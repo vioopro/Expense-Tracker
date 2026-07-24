@@ -1,0 +1,969 @@
+/**
+ * Liquid Mobile Expense Tracker - Application Logic (V6 - Discrete Credit Vault Modal)
+ */
+
+function getTwemojiUrl(emoji) {
+  if (!emoji) return '';
+  const codePoints = Array.from(emoji)
+    .map(c => c.codePointAt(0).toString(16))
+    .filter(cp => cp !== 'fe0f')
+    .join('-');
+  return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${codePoints}.svg`;
+}
+
+function renderEmojiHtml(emoji, extraClass = "") {
+  if (!emoji) return "";
+  const url = getTwemojiUrl(emoji);
+  return `<img class="twemoji-img ${extraClass}" src="${url}" alt="${emoji}" onerror="this.onerror=null;this.replaceWith('${emoji}')" />`;
+}
+
+// Default Expense Categories (Main Screen)
+const DEFAULT_EXPENSE_CATEGORIES = [
+  { name: "Fuel & Petrol", emoji: "⛽", cat: "fuel" },
+  { name: "Car & Bike Service", emoji: "🚗", cat: "fuel" },
+  { name: "Dining & Swiggy", emoji: "🍔", cat: "food" },
+  { name: "Groceries & Supermarket", emoji: "🛒", cat: "food" },
+  { name: "Rent & Housing", emoji: "🏠", cat: "bills" },
+  { name: "Electricity & Gas", emoji: "⚡", cat: "bills" },
+  { name: "Mobile & Wi-Fi Recharge", emoji: "📱", cat: "bills" },
+  { name: "Movies & OTT", emoji: "🎬", cat: "life" },
+  { name: "Shopping & Clothes", emoji: "🛍️", cat: "life" },
+  { name: "Medical & Pharmacy", emoji: "💊", cat: "life" },
+  { name: "Travel & Hotels", emoji: "✈️", cat: "fuel" },
+  { name: "Pet Care", emoji: "🐾", cat: "life" }
+];
+
+// Default Credit Categories (Secret Vault)
+const DEFAULT_CREDIT_CATEGORIES = [
+  { name: "Salary & Paycheck", emoji: "💼", cat: "money" },
+  { name: "Freelance & Business", emoji: "💻", cat: "money" },
+  { name: "Cashback & Rewards", emoji: "💵", cat: "money" },
+  { name: "Refund & Return", emoji: "🔁", cat: "money" },
+  { name: "Investments & Crypto", emoji: "📈", cat: "money" },
+  { name: "Gift & Bonus", emoji: "🎁", cat: "money" },
+  { name: "Credit from Friend", emoji: "👥", cat: "money" }
+];
+
+const EMOJI_PACKAGE = {
+  fuel: ["⛽", "🛢️", "🚗", "🚘", "🛵", "🏍️", "🚖", "🚌", "✈️", "🚀", "🚆", "🚲"],
+  food: ["🍔", "🍕", "🍟", "☕", "🧋", "🍰", "🍜", "🍲", "🍹", "🍺", "🛒", "🍎", "🥦", "🍞", "🧀"],
+  bills: ["⚡", "💧", "📶", "🔌", "💡", "🛋️", "🏠", "📱", "💻", "📺", "📄", "🛠️"],
+  life: ["🛍️", "👗", "👟", "💍", "⌚", "🕶️", "🎬", "🎮", "🎵", "🎧", "🎟️", "🍿", "🏏", "💊", "🏋️", "🩺", "💆", "💄", "🐾", "🎓", "🎁", "🎉"],
+  money: ["💼", "💰", "📈", "💵", "🏦", "💎", "💳", "🧾", "🪙", "💹", "🔁", "🎁"]
+};
+
+const ALL_EMOJIS = Object.values(EMOJI_PACKAGE).flat();
+
+// Initial Sample Expenses (Debit)
+const SAMPLE_EXPENSES = [
+  {
+    id: "tx-1",
+    type: "DEBIT",
+    date: new Date().toISOString().split("T")[0],
+    category: "Fuel & Petrol",
+    emoji: "⛽",
+    note: "Shell Petrol Full Tank",
+    amount: 1500.00,
+    timestamp: Date.now() - 1000 * 60 * 60 * 5
+  },
+  {
+    id: "tx-2",
+    type: "DEBIT",
+    date: new Date().toISOString().split("T")[0],
+    category: "Dining & Swiggy",
+    emoji: "🍔",
+    note: "Swiggy Dinner Order",
+    amount: 850.50,
+    timestamp: Date.now() - 1000 * 60 * 60 * 3
+  },
+  {
+    id: "tx-3",
+    type: "DEBIT",
+    date: new Date().toISOString().split("T")[0],
+    category: "Groceries & Supermarket",
+    emoji: "🛒",
+    note: "Supermarket Vegetables & Fruit",
+    amount: 1200.00,
+    timestamp: Date.now() - 1000 * 60 * 60 * 2
+  }
+];
+
+// Initial Sample Credits (Vault)
+const SAMPLE_CREDITS = [
+  {
+    id: "cr-1",
+    type: "CREDIT",
+    date: new Date().toISOString().split("T")[0],
+    category: "Salary & Paycheck",
+    emoji: "💼",
+    note: "Monthly Salary Credit",
+    amount: 50000.00,
+    timestamp: Date.now() - 1000 * 60 * 60 * 10
+  }
+];
+
+class ExpenseApp {
+  constructor() {
+    this.migrateStorage();
+    this.expenseCategories = this.loadFromStorage("liquid_exp_cats_v6", DEFAULT_EXPENSE_CATEGORIES);
+    this.creditCategories = this.loadFromStorage("liquid_cr_cats_v6", DEFAULT_CREDIT_CATEGORIES);
+    this.expenses = this.loadFromStorage("liquid_expenses_v6", SAMPLE_EXPENSES);
+    this.credits = this.loadFromStorage("liquid_credits_v6", SAMPLE_CREDITS);
+    this.appsScriptUrl = localStorage.getItem("liquid_script_url") || "";
+    
+    this.selectedEmoji = "⛽";
+    this.currentEmojiTab = "all";
+
+    this.initElements();
+    this.bindEvents();
+    this.initFormDefaults();
+    this.renderEmojiPicker();
+    this.renderCategoryDropdowns();
+    this.renderCategoryChips();
+    this.updateDashboard();
+    this.renderActivityFeed();
+    this.renderAnalytics();
+    this.updateCreditVaultUI();
+    this.updateSyncBadgeStatus();
+  }
+
+  migrateStorage() {
+    if (!localStorage.getItem("liquid_expenses_v6")) {
+      localStorage.setItem("liquid_exp_cats_v6", JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
+      localStorage.setItem("liquid_cr_cats_v6", JSON.stringify(DEFAULT_CREDIT_CATEGORIES));
+      localStorage.setItem("liquid_expenses_v6", JSON.stringify(SAMPLE_EXPENSES));
+      localStorage.setItem("liquid_credits_v6", JSON.stringify(SAMPLE_CREDITS));
+    }
+  }
+
+  loadFromStorage(key, fallback) {
+    try {
+      const data = localStorage.getItem(key);
+      return data ? JSON.parse(data) : fallback;
+    } catch (e) {
+      console.error(`Error loading ${key} from storage:`, e);
+      return fallback;
+    }
+  }
+
+  saveToStorage(key, data) {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      console.error(`Error saving ${key} to storage:`, e);
+    }
+  }
+
+  initElements() {
+    // Header & Status
+    this.statusPill = document.getElementById("sync-status-btn");
+    this.statusLabel = document.getElementById("status-label");
+    this.settingsBtn = document.getElementById("settings-btn");
+    this.manageCategoriesBtn = document.getElementById("manage-categories-btn");
+
+    // Dashboard Totals (Main Expense Screen)
+    this.monthlySpendEl = document.getElementById("monthly-spend-amount");
+    this.todaySpendEl = document.getElementById("today-spend-amount");
+    this.yearSpendEl = document.getElementById("year-spend-amount");
+    this.currentMonthLabel = document.getElementById("current-month-label");
+    this.monthlyCountBadge = document.getElementById("monthly-count-badge");
+
+    // Expense Form
+    this.expenseForm = document.getElementById("expense-form");
+    this.expenseDate = document.getElementById("expense-date");
+    this.expenseAmount = document.getElementById("expense-amount");
+    this.expenseCategory = document.getElementById("expense-category");
+    this.expenseNote = document.getElementById("expense-note");
+
+    // Activity Feed & Filters
+    this.feedList = document.getElementById("activity-feed-list");
+    this.searchInput = document.getElementById("search-input");
+    this.categoryFilter = document.getElementById("category-filter");
+    this.timeFilter = document.getElementById("time-filter");
+    this.feedCountTag = document.getElementById("feed-count-tag");
+
+    // Analytics
+    this.analyticsProgressContainer = document.getElementById("analytics-progress-container");
+
+    // Ledger (Credit Vault) Elements - now triggered from footer button
+    this.ledgerBtn = document.getElementById("ledger-btn");
+    this.monthlyCreditEl = document.getElementById("monthly-credit-amount");
+    this.creditCountBadge = document.getElementById("credit-count-badge");
+    this.creditForm = document.getElementById("credit-form");
+    this.creditDate = document.getElementById("credit-date");
+    this.creditAmount = document.getElementById("credit-amount");
+    this.creditCategory = document.getElementById("credit-category");
+    this.creditNote = document.getElementById("credit-note");
+    this.creditFeedList = document.getElementById("credit-activity-feed-list");
+    this.creditFeedCountTag = document.getElementById("credit-feed-count");
+
+    // Edit Modal Elements
+    this.editModal = document.getElementById("edit-modal");
+    this.editForm = document.getElementById("edit-expense-form");
+    this.editTxId = document.getElementById("edit-tx-id");
+    this.editDate = document.getElementById("edit-expense-date");
+    this.editAmount = document.getElementById("edit-expense-amount");
+    this.editCategory = document.getElementById("edit-expense-category");
+    this.editNote = document.getElementById("edit-expense-note");
+    this.deleteEditTxBtn = document.getElementById("delete-edit-tx-btn");
+
+    // Category Modal Elements
+    this.categoryModal = document.getElementById("category-modal");
+    this.customCategoryForm = document.getElementById("custom-category-form");
+    this.categoryNameInput = document.getElementById("category-name-input");
+    this.customEmojiInput = document.getElementById("custom-emoji-input");
+    this.emojiPickerGrid = document.getElementById("emoji-picker-grid");
+    this.categoriesChipsContainer = document.getElementById("categories-list-chips");
+    this.selectedEmojiPreview = document.getElementById("selected-emoji-preview");
+    
+    // Settings Modal Elements
+    this.settingsModal = document.getElementById("settings-modal");
+    this.settingsForm = document.getElementById("settings-form");
+    this.appsScriptUrlInput = document.getElementById("apps-script-url");
+    this.testSyncBtn = document.getElementById("test-sync-btn");
+    this.toggleGuideBtn = document.getElementById("toggle-guide-btn");
+    this.guideContent = document.getElementById("guide-content");
+    this.copyScriptBtn = document.getElementById("copy-script-btn");
+    this.codeSnippet = document.getElementById("apps-script-code-snippet");
+  }
+
+  bindEvents() {
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const targetTab = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active-tab"));
+        btn.classList.add("active");
+        document.getElementById(targetTab).classList.add("active-tab");
+
+        if (targetTab === "analytics-tab") {
+          this.renderAnalytics();
+        }
+        if (targetTab === "vault-tab") {
+          this.updateCreditVaultUI();
+        }
+      });
+    });
+
+    // Main Expense Form Submission
+    this.expenseForm.addEventListener("submit", (e) => this.handleAddExpense(e));
+
+    // Ledger footer button — switches to vault-tab like a normal tab (no popup)
+    this.ledgerBtn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active-tab"));
+      document.getElementById("vault-tab").classList.add("active-tab");
+      this.updateCreditVaultUI();
+      // Scroll to top so user sees vault content from the beginning
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // Credit Form Submission inside Ledger Tab
+    this.creditForm.addEventListener("submit", (e) => this.handleAddCredit(e));
+
+    // Edit Form Submission
+    this.editForm.addEventListener("submit", (e) => this.handleSaveEditExpense(e));
+    this.deleteEditTxBtn.addEventListener("click", () => {
+      const id = this.editTxId.value;
+      if (id) {
+        this.handleDeleteExpense(id);
+        this.closeModal(this.editModal);
+      }
+    });
+
+    // Category Manager Modal
+    this.manageCategoriesBtn.addEventListener("click", () => this.openModal(this.categoryModal));
+    this.customCategoryForm.addEventListener("submit", (e) => this.handleAddCustomCategory(e));
+
+    // Emoji Category Tabs
+    document.querySelectorAll(".emoji-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".emoji-tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.currentEmojiTab = btn.getAttribute("data-cat");
+        this.renderEmojiPicker();
+      });
+    });
+
+    // Settings Modal
+    this.settingsBtn.addEventListener("click", () => {
+      this.appsScriptUrlInput.value = this.appsScriptUrl;
+      this.openModal(this.settingsModal);
+    });
+    this.statusPill.addEventListener("click", () => {
+      this.appsScriptUrlInput.value = this.appsScriptUrl;
+      this.openModal(this.settingsModal);
+    });
+    this.settingsForm.addEventListener("submit", (e) => this.handleSaveSettings(e));
+    this.testSyncBtn.addEventListener("click", () => this.handleTestSync());
+
+    // Accordion Guide
+    this.toggleGuideBtn.addEventListener("click", () => {
+      this.guideContent.classList.toggle("hidden");
+      const arrow = this.toggleGuideBtn.querySelector(".accordion-arrow");
+      arrow.textContent = this.guideContent.classList.contains("hidden") ? "▼" : "▲";
+    });
+
+    // Copy Apps Script code
+    this.copyScriptBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(this.codeSnippet.textContent).then(() => {
+        this.showToast("Copied Apps Script code!");
+      });
+    });
+
+    // Close Modals
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const modalId = btn.getAttribute("data-close");
+        this.closeModal(document.getElementById(modalId));
+      });
+    });
+
+    document.querySelectorAll(".modal-overlay").forEach(overlay => {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this.closeModal(overlay);
+      });
+    });
+
+    // Filters & Search for Expense Feed
+    this.searchInput.addEventListener("input", () => this.renderActivityFeed());
+    this.categoryFilter.addEventListener("change", () => this.renderActivityFeed());
+    this.timeFilter.addEventListener("change", () => this.renderActivityFeed());
+
+    // Custom emoji input
+    this.customEmojiInput.addEventListener("input", (e) => {
+      if (e.target.value) {
+        this.selectedEmoji = e.target.value.trim();
+        this.selectedEmojiPreview.innerHTML = renderEmojiHtml(this.selectedEmoji);
+        document.querySelectorAll(".emoji-chip").forEach(c => c.classList.remove("selected"));
+      }
+    });
+  }
+
+  initFormDefaults() {
+    const today = new Date().toISOString().split("T")[0];
+    this.expenseDate.value = today;
+    this.creditDate.value = today;
+    
+    const now = new Date();
+    const monthName = now.toLocaleString("default", { month: "long" });
+    this.currentMonthLabel.textContent = `${monthName} ${now.getFullYear()}`;
+
+    // Render Twemojis for static icons
+    document.querySelectorAll("[data-emoji]").forEach(el => {
+      const emojiChar = el.getAttribute("data-emoji");
+      el.innerHTML = renderEmojiHtml(emojiChar);
+    });
+
+    const logoContainer = document.getElementById("logo-icon-container");
+    if (logoContainer) logoContainer.innerHTML = renderEmojiHtml("✨");
+    if (this.selectedEmojiPreview) this.selectedEmojiPreview.innerHTML = renderEmojiHtml(this.selectedEmoji);
+  }
+
+  openModal(modal) {
+    modal.classList.add("active-modal");
+  }
+
+  closeModal(modal) {
+    modal.classList.remove("active-modal");
+  }
+
+  renderEmojiPicker() {
+    this.emojiPickerGrid.innerHTML = "";
+    const list = this.currentEmojiTab === "all" ? ALL_EMOJIS : (EMOJI_PACKAGE[this.currentEmojiTab] || ALL_EMOJIS);
+
+    list.forEach(emoji => {
+      const chip = document.createElement("div");
+      chip.className = "emoji-chip";
+      chip.innerHTML = renderEmojiHtml(emoji);
+      if (emoji === this.selectedEmoji) chip.classList.add("selected");
+
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".emoji-chip").forEach(c => c.classList.remove("selected"));
+        chip.classList.add("selected");
+        this.selectedEmoji = emoji;
+        this.customEmojiInput.value = emoji;
+        if (this.selectedEmojiPreview) this.selectedEmojiPreview.innerHTML = renderEmojiHtml(emoji);
+      });
+      this.emojiPickerGrid.appendChild(chip);
+    });
+  }
+
+  renderCategoryDropdowns() {
+    // Populate Main Expense Category Selector & Filter
+    this.expenseCategory.innerHTML = "";
+    this.categoryFilter.innerHTML = '<option value="ALL">All Categories</option>';
+
+    this.expenseCategories.forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat.name;
+      opt.textContent = `${cat.emoji}  ${cat.name}`;
+      this.expenseCategory.appendChild(opt);
+
+      const filterOpt = document.createElement("option");
+      filterOpt.value = cat.name;
+      filterOpt.textContent = `${cat.emoji}  ${cat.name}`;
+      this.categoryFilter.appendChild(filterOpt);
+    });
+
+    // Populate Secret Credit Vault Category Selector
+    this.creditCategory.innerHTML = "";
+    this.creditCategories.forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat.name;
+      opt.textContent = `${cat.emoji}  ${cat.name}`;
+      this.creditCategory.appendChild(opt);
+    });
+  }
+
+  renderEditCategoryDropdown() {
+    this.editCategory.innerHTML = "";
+    this.expenseCategories.forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat.name;
+      opt.textContent = `${cat.emoji}  ${cat.name}`;
+      this.editCategory.appendChild(opt);
+    });
+  }
+
+  renderCategoryChips() {
+    this.categoriesChipsContainer.innerHTML = "";
+    this.expenseCategories.forEach((cat, index) => {
+      const chip = document.createElement("div");
+      chip.className = "category-pill";
+      chip.innerHTML = `
+        <span class="pill-emoji">${renderEmojiHtml(cat.emoji)}</span>
+        <span>${cat.name}</span>
+        ${this.expenseCategories.length > 1 ? `<span class="delete-cat" data-name="${cat.name}">&times;</span>` : ''}
+      `;
+
+      const deleteBtn = chip.querySelector(".delete-cat");
+      if (deleteBtn) {
+        deleteBtn.addEventListener("click", () => this.handleDeleteCategory(cat.name));
+      }
+
+      this.categoriesChipsContainer.appendChild(chip);
+    });
+  }
+
+  handleAddCustomCategory(e) {
+    e.preventDefault();
+    const name = this.categoryNameInput.value.trim();
+    const emoji = this.selectedEmoji || "🏷️";
+
+    if (!name) return;
+
+    if (this.expenseCategories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+      this.showToast("Category already exists!");
+      return;
+    }
+
+    const newCat = { name, emoji, cat: "custom" };
+    this.expenseCategories.push(newCat);
+    this.saveToStorage("liquid_exp_cats_v6", this.expenseCategories);
+    
+    this.renderCategoryDropdowns();
+    this.renderCategoryChips();
+    
+    this.categoryNameInput.value = "";
+    this.closeModal(this.categoryModal);
+    this.showToast(`Added ${emoji} ${name}`);
+  }
+
+  handleDeleteCategory(catName) {
+    this.expenseCategories = this.expenseCategories.filter(c => c.name !== catName);
+    this.saveToStorage("liquid_exp_cats_v6", this.expenseCategories);
+
+    this.renderCategoryDropdowns();
+    this.renderCategoryChips();
+    this.showToast(`Removed "${catName}"`);
+  }
+
+  handleAddExpense(e) {
+    e.preventDefault();
+
+    const date = this.expenseDate.value;
+    const amount = parseFloat(this.expenseAmount.value);
+    const categoryName = this.expenseCategory.value;
+    const note = this.expenseNote.value.trim();
+
+    if (!date || isNaN(amount) || amount <= 0 || !categoryName) {
+      this.showToast("Please enter a valid amount and category.");
+      return;
+    }
+
+    const categoryObj = this.expenseCategories.find(c => c.name === categoryName) || { emoji: "💸" };
+
+    const newExpense = {
+      id: "tx-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      type: "DEBIT",
+      date: date,
+      category: categoryName,
+      emoji: categoryObj.emoji,
+      note: note || categoryName,
+      amount: amount,
+      timestamp: Date.now()
+    };
+
+    this.expenses.unshift(newExpense);
+    this.saveToStorage("liquid_expenses_v6", this.expenses);
+
+    this.expenseAmount.value = "";
+    this.expenseNote.value = "";
+
+    this.updateDashboard();
+    this.renderActivityFeed();
+    this.renderAnalytics();
+    this.showToast(`Added ₹${amount.toFixed(2)} for ${categoryObj.emoji} ${categoryName}`);
+
+    if (this.appsScriptUrl) {
+      this.syncTransactionToGoogleSheets(newExpense);
+    }
+  }
+
+  handleAddCredit(e) {
+    e.preventDefault();
+
+    const date = this.creditDate.value;
+    const amount = parseFloat(this.creditAmount.value);
+    const categoryName = this.creditCategory.value;
+    const note = this.creditNote.value.trim();
+
+    if (!date || isNaN(amount) || amount <= 0 || !categoryName) {
+      this.showToast("Please enter a valid credit amount.");
+      return;
+    }
+
+    const categoryObj = this.creditCategories.find(c => c.name === categoryName) || { emoji: "💰" };
+
+    const newCredit = {
+      id: "cr-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      type: "CREDIT",
+      date: date,
+      category: categoryName,
+      emoji: categoryObj.emoji,
+      note: note || categoryName,
+      amount: amount,
+      timestamp: Date.now()
+    };
+
+    this.credits.unshift(newCredit);
+    this.saveToStorage("liquid_credits_v6", this.credits);
+
+    this.creditAmount.value = "";
+    this.creditNote.value = "";
+
+    this.updateCreditVaultUI();
+    this.showToast(`Credited +₹${amount.toFixed(2)} (${categoryName}) 🟢`);
+
+    if (this.appsScriptUrl) {
+      this.syncTransactionToGoogleSheets(newCredit);
+    }
+  }
+
+  openEditModal(tx) {
+    this.editTxId.value = tx.id;
+    this.editDate.value = tx.date;
+    this.editAmount.value = tx.amount;
+    this.editNote.value = tx.note;
+    this.renderEditCategoryDropdown();
+    this.editCategory.value = tx.category;
+
+    this.openModal(this.editModal);
+  }
+
+  handleSaveEditExpense(e) {
+    e.preventDefault();
+    const id = this.editTxId.value;
+    const tx = this.expenses.find(t => t.id === id);
+
+    if (tx) {
+      tx.date = this.editDate.value;
+      tx.amount = parseFloat(this.editAmount.value);
+      tx.category = this.editCategory.value;
+      tx.note = this.editNote.value.trim();
+
+      const catObj = this.expenseCategories.find(c => c.name === tx.category);
+      if (catObj) tx.emoji = catObj.emoji;
+
+      this.saveToStorage("liquid_expenses_v6", this.expenses);
+      this.updateDashboard();
+      this.renderActivityFeed();
+      this.renderAnalytics();
+      this.closeModal(this.editModal);
+      this.showToast("Expense updated!");
+    }
+  }
+
+  handleDeleteExpense(id) {
+    const index = this.expenses.findIndex(tx => tx.id === id);
+    if (index !== -1) {
+      const removed = this.expenses.splice(index, 1)[0];
+      this.saveToStorage("liquid_expenses_v6", this.expenses);
+      this.updateDashboard();
+      this.renderActivityFeed();
+      this.renderAnalytics();
+      this.showToast(`Deleted transaction (₹${removed.amount.toFixed(2)})`);
+    }
+  }
+
+  handleDeleteCredit(id) {
+    const index = this.credits.findIndex(cr => cr.id === id);
+    if (index !== -1) {
+      const removed = this.credits.splice(index, 1)[0];
+      this.saveToStorage("liquid_credits_v6", this.credits);
+      this.updateCreditVaultUI();
+      this.showToast(`Removed credit entry (+₹${removed.amount.toFixed(2)})`);
+    }
+  }
+
+  updateDashboard() {
+    const todayStr = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    let todaySpend = 0;
+    let monthlyExpense = 0;
+    let yearSpend = 0;
+    let monthlyCount = 0;
+
+    this.expenses.forEach(tx => {
+      const txDate = new Date(tx.date + "T00:00:00");
+      const txYear = txDate.getFullYear();
+      const txMonth = txDate.getMonth();
+
+      // Today's Spend
+      if (tx.date === todayStr) {
+        todaySpend += tx.amount;
+      }
+
+      // This Month's Spend
+      if (txYear === currentYear && txMonth === currentMonth) {
+        monthlyExpense += tx.amount;
+        monthlyCount++;
+      }
+
+      // This Year's Spend
+      if (txYear === currentYear) {
+        yearSpend += tx.amount;
+      }
+    });
+
+    this.monthlySpendEl.textContent = this.formatCurrency(monthlyExpense);
+    this.todaySpendEl.textContent = this.formatCurrency(todaySpend);
+    this.yearSpendEl.textContent = this.formatCurrency(yearSpend);
+    this.monthlyCountBadge.textContent = `${monthlyCount} transaction${monthlyCount === 1 ? '' : 's'} this month`;
+  }
+
+  updateCreditVaultUI() {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    let monthlyCreditTotal = 0;
+    let creditCount = 0;
+
+    this.credits.forEach(cr => {
+      const crDate = new Date(cr.date + "T00:00:00");
+      if (crDate.getFullYear() === currentYear && crDate.getMonth() === currentMonth) {
+        monthlyCreditTotal += cr.amount;
+        creditCount++;
+      }
+    });
+
+    this.monthlyCreditEl.textContent = this.formatCurrency(monthlyCreditTotal);
+    this.creditCountBadge.textContent = `${creditCount} credit entr${creditCount === 1 ? 'y' : 'ies'} this month`;
+
+    // Render Credit Activity Feed inside Secret Vault
+    this.creditFeedCountTag.textContent = `${this.credits.length} item${this.credits.length === 1 ? '' : 's'}`;
+    this.creditFeedList.innerHTML = "";
+
+    if (this.credits.length === 0) {
+      this.creditFeedList.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">${renderEmojiHtml('💼')}</div>
+          <p>No credit entries logged yet.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const sortedCredits = [...this.credits].sort((a, b) => new Date(b.date + "T" + (b.timestamp || 0)) - new Date(a.date + "T" + (a.timestamp || 0)));
+
+    sortedCredits.forEach(cr => {
+      const card = document.createElement("div");
+      card.className = "transaction-card glass-card-interactive credit-card-item";
+      
+      const formattedDate = this.formatDateLabel(cr.date);
+
+      card.innerHTML = `
+        <div class="tx-left">
+          <div class="tx-emoji-bubble 3d-glass-bubble">${renderEmojiHtml(cr.emoji || '💼')}</div>
+          <div class="tx-details">
+            <span class="tx-category">${cr.category}</span>
+            <span class="tx-note">${cr.note}</span>
+            <span class="tx-date">${formattedDate}</span>
+          </div>
+        </div>
+        <div class="tx-right">
+          <span class="tx-amount income-text">+₹${cr.amount.toFixed(2)}</span>
+          <button class="delete-tx-btn delete-cr-btn" title="Delete credit entry">&times;</button>
+        </div>
+      `;
+
+      card.querySelector(".delete-cr-btn").addEventListener("click", () => this.handleDeleteCredit(cr.id));
+      this.creditFeedList.appendChild(card);
+    });
+  }
+
+  renderActivityFeed() {
+    const searchQuery = this.searchInput.value.toLowerCase().trim();
+    const categoryVal = this.categoryFilter.value;
+    const timeVal = this.timeFilter.value;
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    const filtered = this.expenses.filter(tx => {
+      // Search filter
+      const matchesSearch = tx.note.toLowerCase().includes(searchQuery) || 
+                            tx.category.toLowerCase().includes(searchQuery);
+      if (!matchesSearch) return false;
+
+      // Category filter
+      if (categoryVal !== "ALL" && tx.category !== categoryVal) return false;
+
+      // Time filter
+      const txDate = new Date(tx.date + "T00:00:00");
+      if (timeVal === "THIS_MONTH") {
+        if (txDate.getFullYear() !== currentYear || txDate.getMonth() !== currentMonth) return false;
+      } else if (timeVal === "THIS_YEAR") {
+        if (txDate.getFullYear() !== currentYear) return false;
+      }
+
+      return true;
+    });
+
+    this.feedCountTag.textContent = `${filtered.length} item${filtered.length === 1 ? '' : 's'}`;
+    this.feedList.innerHTML = "";
+
+    if (filtered.length === 0) {
+      this.feedList.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">${renderEmojiHtml('✨')}</div>
+          <p>No transactions found.</p>
+          <small>Add an expense or adjust your search.</small>
+        </div>
+      `;
+      return;
+    }
+
+    filtered.sort((a, b) => new Date(b.date + "T" + (b.timestamp || 0)) - new Date(a.date + "T" + (a.timestamp || 0)));
+
+    filtered.forEach(tx => {
+      const card = document.createElement("div");
+      card.className = "transaction-card glass-card-interactive";
+      
+      const formattedDate = this.formatDateLabel(tx.date);
+
+      card.innerHTML = `
+        <div class="tx-left">
+          <div class="tx-emoji-bubble 3d-glass-bubble">${renderEmojiHtml(tx.emoji || '💳')}</div>
+          <div class="tx-details">
+            <span class="tx-category">${tx.category}</span>
+            <span class="tx-note">${tx.note}</span>
+            <span class="tx-date">${formattedDate}</span>
+          </div>
+        </div>
+        <div class="tx-right">
+          <span class="tx-amount expense-text">-₹${tx.amount.toFixed(2)}</span>
+          <button class="edit-tx-btn" title="Edit expense">✏️</button>
+          <button class="delete-tx-btn" title="Delete expense">&times;</button>
+        </div>
+      `;
+
+      card.querySelector(".edit-tx-btn").addEventListener("click", () => this.openEditModal(tx));
+      card.querySelector(".delete-tx-btn").addEventListener("click", () => this.handleDeleteExpense(tx.id));
+
+      this.feedList.appendChild(card);
+    });
+  }
+
+  renderAnalytics() {
+    if (!this.analyticsProgressContainer) return;
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    const categoryTotals = {};
+    let totalMonthlyExpense = 0;
+
+    this.expenses.forEach(tx => {
+      const txDate = new Date(tx.date + "T00:00:00");
+      if (txDate.getFullYear() === currentYear && txDate.getMonth() === currentMonth) {
+        categoryTotals[tx.category] = categoryTotals[tx.category] || { amount: 0, emoji: tx.emoji };
+        categoryTotals[tx.category].amount += tx.amount;
+        categoryTotals[tx.category].emoji = tx.emoji;
+        totalMonthlyExpense += tx.amount;
+      }
+    });
+
+    this.analyticsProgressContainer.innerHTML = "";
+
+    if (totalMonthlyExpense === 0) {
+      this.analyticsProgressContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">${renderEmojiHtml('📊')}</div>
+          <p>No expenses recorded this month.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const sortedCategories = Object.keys(categoryTotals).map(catName => ({
+      name: catName,
+      amount: categoryTotals[catName].amount,
+      emoji: categoryTotals[catName].emoji,
+      percentage: ((categoryTotals[catName].amount / totalMonthlyExpense) * 100).toFixed(1)
+    })).sort((a, b) => b.amount - a.amount);
+
+    sortedCategories.forEach(cat => {
+      const row = document.createElement("div");
+      row.className = "analytics-item";
+      
+      row.innerHTML = `
+        <div class="analytics-item-header">
+          <div class="analytics-cat-name">
+            <span class="analytics-emoji">${renderEmojiHtml(cat.emoji)}</span>
+            <span>${cat.name}</span>
+          </div>
+          <div class="analytics-cat-val">
+            <span class="analytics-amount">₹${cat.amount.toFixed(2)}</span>
+            <span class="analytics-badge">${cat.percentage}%</span>
+          </div>
+        </div>
+        <div class="analytics-progress-bar-bg">
+          <div class="analytics-progress-bar-fill" style="width: ${cat.percentage}%"></div>
+        </div>
+      `;
+
+      this.analyticsProgressContainer.appendChild(row);
+    });
+  }
+
+  formatDateLabel(dateStr) {
+    if (!dateStr) return "";
+    const today = new Date().toISOString().split("T")[0];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+
+    if (dateStr === today) return "Today";
+    if (dateStr === yesterday) return "Yesterday";
+
+    const parts = dateStr.split("-");
+    if (parts.length === 3) {
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
+    return dateStr;
+  }
+
+  formatCurrency(val) {
+    return val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  handleSaveSettings(e) {
+    e.preventDefault();
+    const url = this.appsScriptUrlInput.value.trim();
+    this.appsScriptUrl = url;
+    localStorage.setItem("liquid_script_url", url);
+    this.updateSyncBadgeStatus();
+    this.closeModal(this.settingsModal);
+    this.showToast(url ? "Google Sheets URL saved!" : "Switched to local mode.");
+  }
+
+  updateSyncBadgeStatus() {
+    if (this.appsScriptUrl) {
+      this.statusPill.className = "status-pill status-online";
+      this.statusLabel.textContent = "Google Sheets";
+    } else {
+      this.statusPill.className = "status-pill status-offline";
+      this.statusLabel.textContent = "Local Mode";
+    }
+  }
+
+  async syncTransactionToGoogleSheets(tx) {
+    if (!this.appsScriptUrl) return;
+
+    try {
+      await fetch(this.appsScriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(tx)
+      });
+      this.showToast("Synced to Google Sheets! 📊");
+    } catch (err) {
+      console.error("Google Sheets sync failed:", err);
+      this.showToast("Sync error. Saved locally.");
+    }
+  }
+
+  async handleTestSync() {
+    const url = this.appsScriptUrlInput.value.trim();
+    if (!url) {
+      this.showToast("Please enter a Google Apps Script Web App URL first.");
+      return;
+    }
+
+    this.showToast("Sending test payload...");
+    const dummyTx = {
+      id: "test-" + Date.now(),
+      type: "DEBIT",
+      date: new Date().toISOString().split("T")[0],
+      category: "Test Connection",
+      emoji: "🧪",
+      note: "Test ping from Liquid Tracker",
+      amount: 1.00
+    };
+
+    try {
+      await fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dummyTx)
+      });
+      this.showToast("Test payload sent! Check your Google Sheet. 🚀");
+    } catch (e) {
+      console.error("Test sync error:", e);
+      this.showToast("Failed to reach Google Apps Script endpoint.");
+    }
+  }
+
+  showToast(message) {
+    let container = document.getElementById("toast-container");
+    if (!container) return;
+
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.textContent = message;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transform = "translateY(12px) scale(0.9)";
+      toast.style.transition = "all 0.3s ease";
+      setTimeout(() => toast.remove(), 300);
+    }, 2800);
+  }
+}
+
+// Initialize Application
+document.addEventListener("DOMContentLoaded", () => {
+  window.app = new ExpenseApp();
+});
