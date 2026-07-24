@@ -54,61 +54,19 @@ const EMOJI_PACKAGE = {
 
 const ALL_EMOJIS = Object.values(EMOJI_PACKAGE).flat();
 
-// Initial Sample Expenses (Debit)
-const SAMPLE_EXPENSES = [
-  {
-    id: "tx-1",
-    type: "DEBIT",
-    date: new Date().toISOString().split("T")[0],
-    category: "Fuel & Petrol",
-    emoji: "⛽",
-    note: "Shell Petrol Full Tank",
-    amount: 1500.00,
-    timestamp: Date.now() - 1000 * 60 * 60 * 5
-  },
-  {
-    id: "tx-2",
-    type: "DEBIT",
-    date: new Date().toISOString().split("T")[0],
-    category: "Dining & Swiggy",
-    emoji: "🍔",
-    note: "Swiggy Dinner Order",
-    amount: 850.50,
-    timestamp: Date.now() - 1000 * 60 * 60 * 3
-  },
-  {
-    id: "tx-3",
-    type: "DEBIT",
-    date: new Date().toISOString().split("T")[0],
-    category: "Groceries & Supermarket",
-    emoji: "🛒",
-    note: "Supermarket Vegetables & Fruit",
-    amount: 1200.00,
-    timestamp: Date.now() - 1000 * 60 * 60 * 2
-  }
-];
+// Initial Sample Expenses (empty - starts fresh)
+const SAMPLE_EXPENSES = [];
 
-// Initial Sample Credits (Vault)
-const SAMPLE_CREDITS = [
-  {
-    id: "cr-1",
-    type: "CREDIT",
-    date: new Date().toISOString().split("T")[0],
-    category: "Salary & Paycheck",
-    emoji: "💼",
-    note: "Monthly Salary Credit",
-    amount: 50000.00,
-    timestamp: Date.now() - 1000 * 60 * 60 * 10
-  }
-];
+// Initial Sample Credits (empty - starts fresh)
+const SAMPLE_CREDITS = [];
 
 class ExpenseApp {
   constructor() {
     this.migrateStorage();
-    this.expenseCategories = this.loadFromStorage("liquid_exp_cats_v6", DEFAULT_EXPENSE_CATEGORIES);
-    this.creditCategories = this.loadFromStorage("liquid_cr_cats_v6", DEFAULT_CREDIT_CATEGORIES);
-    this.expenses = this.loadFromStorage("liquid_expenses_v6", SAMPLE_EXPENSES);
-    this.credits = this.loadFromStorage("liquid_credits_v6", SAMPLE_CREDITS);
+    this.expenseCategories = this.loadFromStorage("liquid_exp_cats_v7", DEFAULT_EXPENSE_CATEGORIES);
+    this.creditCategories = this.loadFromStorage("liquid_cr_cats_v7", DEFAULT_CREDIT_CATEGORIES);
+    this.expenses = this.loadFromStorage("liquid_expenses_v7", SAMPLE_EXPENSES);
+    this.credits = this.loadFromStorage("liquid_credits_v7", SAMPLE_CREDITS);
     this.appsScriptUrl = localStorage.getItem("liquid_script_url") || "";
     
     this.selectedEmoji = "⛽";
@@ -128,11 +86,11 @@ class ExpenseApp {
   }
 
   migrateStorage() {
-    if (!localStorage.getItem("liquid_expenses_v6")) {
-      localStorage.setItem("liquid_exp_cats_v6", JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
-      localStorage.setItem("liquid_cr_cats_v6", JSON.stringify(DEFAULT_CREDIT_CATEGORIES));
-      localStorage.setItem("liquid_expenses_v6", JSON.stringify(SAMPLE_EXPENSES));
-      localStorage.setItem("liquid_credits_v6", JSON.stringify(SAMPLE_CREDITS));
+    if (!localStorage.getItem("liquid_expenses_v7")) {
+      localStorage.setItem("liquid_exp_cats_v7", JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
+      localStorage.setItem("liquid_cr_cats_v7", JSON.stringify(DEFAULT_CREDIT_CATEGORIES));
+      localStorage.setItem("liquid_expenses_v7", JSON.stringify([]));
+      localStorage.setItem("liquid_credits_v7", JSON.stringify([]));
     }
   }
 
@@ -507,7 +465,7 @@ class ExpenseApp {
     };
 
     this.expenses.unshift(newExpense);
-    this.saveToStorage("liquid_expenses_v6", this.expenses);
+    this.saveToStorage("liquid_expenses_v7", this.expenses);
 
     this.expenseAmount.value = "";
     this.expenseNote.value = "";
