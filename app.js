@@ -753,7 +753,7 @@ class ExpenseApp {
       return;
     }
 
-    const sortedCredits = [...this.credits].sort((a, b) => new Date(b.date + "T" + (b.timestamp || 0)) - new Date(a.date + "T" + (a.timestamp || 0)));
+    const sortedCredits = [...this.credits].sort((a, b) => this.parseDate(b.date) - this.parseDate(a.date));
 
     sortedCredits.forEach(cr => {
       const card = document.createElement("div");
@@ -800,7 +800,7 @@ class ExpenseApp {
       if (categoryVal !== "ALL" && tx.category !== categoryVal) return false;
 
       // Time filter
-      const txDate = new Date(tx.date + "T00:00:00");
+      const txDate = this.parseDate(tx.date);
       if (timeVal === "THIS_MONTH") {
         if (txDate.getFullYear() !== currentYear || txDate.getMonth() !== currentMonth) return false;
       } else if (timeVal === "THIS_YEAR") {
@@ -824,7 +824,7 @@ class ExpenseApp {
       return;
     }
 
-    filtered.sort((a, b) => new Date(b.date + "T" + (b.timestamp || 0)) - new Date(a.date + "T" + (a.timestamp || 0)));
+    filtered.sort((a, b) => this.parseDate(b.date) - this.parseDate(a.date));
 
     filtered.forEach(tx => {
       const card = document.createElement("div");
@@ -920,18 +920,19 @@ class ExpenseApp {
 
   formatDateLabel(dateStr) {
     if (!dateStr) return "";
+    const cleanStr = String(dateStr).split("T")[0].trim();
     const today = new Date().toISOString().split("T")[0];
     const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
 
-    if (dateStr === today) return "Today";
-    if (dateStr === yesterday) return "Yesterday";
+    if (cleanStr === today) return "Today";
+    if (cleanStr === yesterday) return "Yesterday";
 
-    const parts = dateStr.split("-");
+    const parts = cleanStr.split("-");
     if (parts.length === 3) {
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     }
-    return dateStr;
+    return cleanStr;
   }
 
   formatCurrency(val) {
