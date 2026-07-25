@@ -179,10 +179,19 @@ class ExpenseApp {
     this.settingsForm = document.getElementById("settings-form");
     this.appsScriptUrlInput = document.getElementById("apps-script-url");
     this.testSyncBtn = document.getElementById("test-sync-btn");
+    this.pullSyncBtn = document.getElementById("pull-sync-btn");
     this.toggleGuideBtn = document.getElementById("toggle-guide-btn");
     this.guideContent = document.getElementById("guide-content");
     this.copyScriptBtn = document.getElementById("copy-script-btn");
     this.codeSnippet = document.getElementById("apps-script-code-snippet");
+
+    // Delete Confirmation Modal Elements
+    this.deleteConfirmModal = document.getElementById("delete-confirm-modal");
+    this.confirmTxPreview = document.getElementById("confirm-tx-preview");
+    this.confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+    this.pendingDeleteId = null;
+    this.pendingDeleteType = null;
   }
 
   bindEvents() {
@@ -243,6 +252,16 @@ class ExpenseApp {
         this.renderEmojiPicker();
       });
     });
+
+    // Delete Confirmation Listener
+    if (this.confirmDeleteBtn) {
+      this.confirmDeleteBtn.addEventListener("click", () => this.executePendingDelete());
+    }
+
+    // Pull Sync Listener
+    if (this.pullSyncBtn) {
+      this.pullSyncBtn.addEventListener("click", () => this.handlePullSyncFromSheets());
+    }
 
     // Settings Modal
     this.settingsBtn.addEventListener("click", () => {
@@ -559,33 +578,73 @@ class ExpenseApp {
   }
 
   handleDeleteExpense(id) {
-    const index = this.expenses.findIndex(tx => tx.id === id);
-    if (index !== -1) {
-      const removed = this.expenses.splice(index, 1)[0];
-      this.saveToStorage("liquid_expenses_v7", this.expenses);
-      this.updateDashboard();
-      this.renderActivityFeed();
-      this.renderAnalytics();
-      this.showToast(`Deleted transaction (₹${removed.amount.toFixed(2)})`);
-
-      if (this.appsScriptUrl) {
-        this.syncTransactionDeleteToGoogleSheets(removed.id);
-      }
+    const tx = this.expenses.find(t => t.id === id);
+    if (tx) {
+      this.promptDeleteConfirmation(tx, "EXPENSE");
     }
   }
 
   handleDeleteCredit(id) {
-    const index = this.credits.findIndex(cr => cr.id === id);
-    if (index !== -1) {
-      const removed = this.credits.splice(index, 1)[0];
-      this.saveToStorage("liquid_credits_v7", this.credits);
-      this.updateCreditVaultUI();
-      this.showToast(`Removed credit entry (+₹${removed.amount.toFixed(2)})`);
+    const cr = this.credits.find(c => c.id === id);
+    if (cr) {
+      this.promptDeleteConfirmation(cr, "CREDIT");
+    }
+  }
 
-      if (this.appsScriptUrl) {
-        this.syncTransactionDeleteToGoogleSheets(removed.id);
+  promptDeleteConfirmation(tx, type) {
+    this.pendingDeleteId = tx.id;
+    this.pendingDeleteType = type;
+
+    const emojiHtml = renderEmojiHtml(tx.emoji, "modal-emoji");
+    this.confirmTxPreview.innerHTML = `
+      <div class="preview-icon">${emojiHtml || tx.emoji || "🧾"}</div>
+      <div class="preview-details">
+        <span class="preview-title">${tx.category}</span>
+        <span class="preview-sub">${tx.date} ${tx.note ? "• " + tx.note : ""}</span>
+      </div>
+      <div class="preview-amount">₹${tx.amount.toFixed(2)}</div>
+    `;
+
+    this.openModal(this.deleteConfirmModal);
+  }
+
+  executePendingDelete() {
+    if (!this.pendingDeleteId || !this.pendingDeleteType) return;
+
+    const id = this.pendingDeleteId;
+    const type = this.pendingDeleteType;
+
+    if (type === "EXPENSE") {
+      const index = this.expenses.findIndex(tx => tx.id === id);
+      if (index !== -1) {
+        const removed = this.expenses.splice(index, 1)[0];
+        this.saveToStorage("liquid_expenses_v7", this.expenses);
+        this.updateDashboard();
+        this.renderActivityFeed();
+        this.renderAnalytics();
+        this.showToast(`Soft-deleted ₹${removed.amount.toFixed(2)} (${removed.category}) 🗑️`);
+
+        if (this.appsScriptUrl) {
+          this.syncTransactionDeleteToGoogleSheets(removed.id);
+        }
+      }
+    } else if (type === "CREDIT") {
+      const index = this.credits.findIndex(cr => cr.id === id);
+      if (index !== -1) {
+        const removed = this.credits.splice(index, 1)[0];
+        this.saveToStorage("liquid_credits_v7", this.credits);
+        this.updateCreditVaultUI();
+        this.showToast(`Soft-deleted credit +₹${removed.amount.toFixed(2)} 🗑️`);
+
+        if (this.appsScriptUrl) {
+          this.syncTransactionDeleteToGoogleSheets(removed.id);
+        }
       }
     }
+
+    this.pendingDeleteId = null;
+    this.pendingDeleteType = null;
+    this.closeModal(this.deleteConfirmModal);
   }
 
   updateDashboard() {
@@ -914,8 +973,55 @@ class ExpenseApp {
     }
   }
 
+  async handlePullSyncFromSheets() {
+    const url = this.appsScriptUrlInput.value.trim() || this.appsScriptUrl;
+    if (!url) {
+      this.showToast("Please enter and save a Google Apps Script Web App URL first.");
+      return;
+    }
+
+    this.showToast("Fetching ACTIVE entries from Google Sheet... 🔄");
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (data && Array.isArray(data.data)) {
+        const activeItems = data.data;
+        const newExpenses = [];
+        const newCredits = [];
+
+        activeItems.forEach(item => {
+          if (item.type === "CREDIT") {
+            newCredits.push(item);
+          } else {
+            newExpenses.push(item);
+          }
+        });
+
+        this.expenses = newExpenses;
+        this.credits = newCredits;
+
+        this.saveToStorage("liquid_expenses_v7", this.expenses);
+        this.saveToStorage("liquid_credits_v7", this.credits);
+
+        this.updateDashboard();
+        this.renderActivityFeed();
+        this.renderAnalytics();
+        this.updateCreditVaultUI();
+
+        this.showToast(`Restored ${activeItems.length} ACTIVE entries from Google Sheet! 🚀`);
+      } else {
+        this.showToast("No active entries returned from Google Sheet.");
+      }
+    } catch (e) {
+      console.error("Pull sync error:", e);
+      this.showToast("Failed to fetch from Google Sheet. Make sure Web App is deployed as 'Anyone'.");
+    }
+  }
+
   async handleTestSync() {
-    const url = this.appsScriptUrlInput.value.trim();
+    const url = this.appsScriptUrlInput.value.trim() || this.appsScriptUrl;
     if (!url) {
       this.showToast("Please enter a Google Apps Script Web App URL first.");
       return;
@@ -937,7 +1043,7 @@ class ExpenseApp {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dummyTx)
+        body: JSON.stringify({ action: "ADD", ...dummyTx })
       });
       this.showToast("Test payload sent! Check your Google Sheet. 🚀");
     } catch (e) {
