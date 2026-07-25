@@ -480,11 +480,12 @@
     var formattedTimestamp = Utilities.formatDate(new Date(), tz, "dd-MMM-yyyy hh:mm a");
     
     if (action === "DELETE") {
-      var idToDelete = data.id;
+      var idToDelete = String(data.id || "").trim();
       if (idToDelete && lastRow > 1) {
-        var values = sheet.getRange(1, 1, lastRow, 1).getValues();
+        var values = sheet.getRange(1, 1, lastRow, 1).getDisplayValues();
         for (var i = lastRow; i >= 2; i--) {
-          if (values[i - 1][0] === idToDelete) {
+          var currentId = String(values[i - 1][0] || "").trim();
+          if (currentId === idToDelete) {
             sheet.getRange(i, 9).setValue("INACTIVE");
             break;
           }
@@ -493,11 +494,12 @@
       return ContentService.createTextOutput(JSON.stringify({result: "soft_deleted"})).setMimeType(ContentService.MimeType.JSON);
     } 
     else if (action === "EDIT") {
-      var idToEdit = data.id;
+      var idToEdit = String(data.id || "").trim();
       if (idToEdit && lastRow > 1) {
-        var values = sheet.getRange(1, 1, lastRow, 1).getValues();
+        var values = sheet.getRange(1, 1, lastRow, 1).getDisplayValues();
         for (var i = 2; i <= lastRow; i++) {
-          if (values[i - 1][0] === idToEdit) {
+          var currentId = String(values[i - 1][0] || "").trim();
+          if (currentId === idToEdit) {
             sheet.getRange(i, 2, 1, 8).setValues([[
               data.type || "DEBIT",
               data.date || "",
@@ -542,19 +544,19 @@ function doGet(e) {
       return ContentService.createTextOutput(JSON.stringify({data: []})).setMimeType(ContentService.MimeType.JSON);
     }
     
-    var values = sheet.getRange(2, 1, lastRow - 1, 9).getValues();
+    var values = sheet.getRange(2, 1, lastRow - 1, 9).getDisplayValues();
     var items = [];
     for (var i = 0; i < values.length; i++) {
       var row = values[i];
       var statusVal = row[8] ? String(row[8]).toUpperCase().trim() : "ACTIVE";
       if (statusVal === "ACTIVE" || statusVal === "") {
         items.push({
-          id: String(row[0]),
-          type: String(row[1] || "DEBIT"),
-          date: String(row[2]),
-          category: String(row[3]),
-          emoji: String(row[4] || "🧾"),
-          note: String(row[5] || ""),
+          id: String(row[0]).trim(),
+          type: String(row[1] || "DEBIT").toUpperCase().trim(),
+          date: String(row[2]).trim(),
+          category: String(row[3]).trim(),
+          emoji: String(row[4] || "🧾").trim(),
+          note: String(row[5] || "").trim(),
           amount: parseFloat(row[6]) || 0,
           status: "ACTIVE"
         });

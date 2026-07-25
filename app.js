@@ -114,6 +114,19 @@ class ExpenseApp {
     }
   }
 
+  parseDate(dateStr) {
+    if (!dateStr) return new Date();
+    if (typeof dateStr !== "string") return new Date(dateStr);
+    
+    // Clean string if ISO timestamp (e.g. 2026-07-25T10:16:18.444Z)
+    const cleanStr = dateStr.split("T")[0].trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cleanStr)) {
+      return new Date(cleanStr + "T00:00:00");
+    }
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? new Date() : d;
+  }
+
   loadFromStorage(key, fallback) {
     try {
       const data = localStorage.getItem(key);
@@ -679,12 +692,13 @@ class ExpenseApp {
     let monthlyCount = 0;
 
     this.expenses.forEach(tx => {
-      const txDate = new Date(tx.date + "T00:00:00");
+      const txDate = this.parseDate(tx.date);
       const txYear = txDate.getFullYear();
       const txMonth = txDate.getMonth();
+      const txDateStr = tx.date ? String(tx.date).split("T")[0] : "";
 
       // Today's Spend
-      if (tx.date === todayStr) {
+      if (txDateStr === todayStr) {
         todaySpend += tx.amount;
       }
 
@@ -715,7 +729,7 @@ class ExpenseApp {
     let creditCount = 0;
 
     this.credits.forEach(cr => {
-      const crDate = new Date(cr.date + "T00:00:00");
+      const crDate = this.parseDate(cr.date);
       if (crDate.getFullYear() === currentYear && crDate.getMonth() === currentMonth) {
         monthlyCreditTotal += cr.amount;
         creditCount++;
@@ -1011,32 +1025,38 @@ class ExpenseApp {
         data = JSON.parse(rawText);
       } catch (jsonErr) {
         console.warn("Pull sync received non-JSON response:", rawText);
-        this.showToast("⚠️ Sheet Script Outdated! Please update Apps Script code first. Local data kept safe.");
+        this.showToast("⚠️ Sheet Script Outdated! Please update Apps Script code first.");
         return;
       }
 
       if (data && Array.isArray(data.data)) {
         const activeItems = data.data;
-
-        if (activeItems.length === 0) {
-          this.showToast("No active entries found in Google Sheet. Your local data is kept safe! 🛡️");
-          return;
-        }
-
-        // Smart Merge: Merge sheet entries with local entries by ID (Never Wipe Local Data)
-        const expenseMap = new Map(this.expenses.map(item => [item.id, item]));
-        const creditMap = new Map(this.credits.map(item => [item.id, item]));
+        const newExpenses = [];
+        const newCredits = [];
 
         activeItems.forEach(item => {
-          if (item.type === "CREDIT") {
-            creditMap.set(item.id, item);
+          // Clean item properties
+          const cleanedItem = {
+            id: String(item.id).trim(),
+            type: String(item.type || "DEBIT").toUpperCase().trim(),
+            date: String(item.date || "").split("T")[0].trim(),
+            category: String(item.category || "General").trim(),
+            emoji: String(item.emoji || "🧾").trim(),
+            note: String(item.note || "").trim(),
+            amount: parseFloat(item.amount) || 0,
+            status: "ACTIVE"
+          };
+
+          if (cleanedItem.type === "CREDIT") {
+            newCredits.push(cleanedItem);
           } else {
-            expenseMap.set(item.id, item);
+            newExpenses.push(cleanedItem);
           }
         });
 
-        this.expenses = Array.from(expenseMap.values());
-        this.credits = Array.from(creditMap.values());
+        // Set state to EXACT active items from Google Sheet
+        this.expenses = newExpenses;
+        this.credits = newCredits;
 
         this.saveToStorage("liquid_expenses_v7", this.expenses);
         this.saveToStorage("liquid_credits_v7", this.credits);
@@ -1046,9 +1066,9 @@ class ExpenseApp {
         this.renderAnalytics();
         this.updateCreditVaultUI();
 
-        this.showToast(`Synced & merged ${activeItems.length} entries from Google Sheet! 🚀`);
+        this.showToast(`Fetched ${activeItems.length} ACTIVE entries from Google Sheet! 🚀`);
       } else {
-        this.showToast("⚠️ Invalid response from Google Sheet. Local data kept safe.");
+        this.showToast("⚠️ Invalid response from Google Sheet.");
       }
     } catch (e) {
       console.error("Pull sync error:", e);
