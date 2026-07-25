@@ -984,7 +984,16 @@ class ExpenseApp {
 
     try {
       const res = await fetch(url);
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = null;
+
+      try {
+        data = JSON.parse(rawText);
+      } catch (jsonErr) {
+        console.warn("Pull sync received non-JSON response:", rawText);
+        this.showToast("⚠️ Sheet Script Outdated! Please update Apps Script code first. Local data kept safe.");
+        return;
+      }
 
       if (data && Array.isArray(data.data)) {
         const activeItems = data.data;
@@ -1010,13 +1019,13 @@ class ExpenseApp {
         this.renderAnalytics();
         this.updateCreditVaultUI();
 
-        this.showToast(`Restored ${activeItems.length} ACTIVE entries from Google Sheet! 🚀`);
+        this.showToast(`Synced ${activeItems.length} ACTIVE entries from Google Sheet! 🚀`);
       } else {
-        this.showToast("No active entries returned from Google Sheet.");
+        this.showToast("⚠️ Invalid response from Google Sheet. Local data kept safe.");
       }
     } catch (e) {
       console.error("Pull sync error:", e);
-      this.showToast("Failed to fetch from Google Sheet. Make sure Web App is deployed as 'Anyone'.");
+      this.showToast("Failed to fetch from Google Sheet. Check network connection.");
     }
   }
 

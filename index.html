@@ -471,13 +471,13 @@
               <pre><code id="apps-script-code-snippet">function doPost(e) {
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["ID", "Type", "Date", "Category", "Emoji", "Note", "Amount (₹)", "Timestamp", "Status"]);
-    }
+    setupExecutiveSheetStyling(sheet);
     
     var data = JSON.parse(e.postData.contents);
     var action = data.action || "ADD";
     var lastRow = sheet.getLastRow();
+    var tz = Session.getScriptTimeZone();
+    var formattedTimestamp = Utilities.formatDate(new Date(), tz, "dd-MMM-yyyy hh:mm a");
     
     if (action === "DELETE") {
       var idToDelete = data.id;
@@ -505,7 +505,7 @@
               data.emoji || "",
               data.note || "",
               data.amount || 0,
-              new Date().toISOString(),
+              formattedTimestamp,
               data.status || "ACTIVE"
             ]]);
             break;
@@ -523,7 +523,7 @@
         data.emoji || "",
         data.note || "",
         data.amount || 0,
-        new Date().toISOString(),
+        formattedTimestamp,
         "ACTIVE"
       ]);
       return ContentService.createTextOutput(JSON.stringify({result: "success"})).setMimeType(ContentService.MimeType.JSON);
@@ -547,7 +547,7 @@ function doGet(e) {
     for (var i = 0; i < values.length; i++) {
       var row = values[i];
       var statusVal = row[8] ? String(row[8]).toUpperCase().trim() : "ACTIVE";
-      if (statusVal === "ACTIVE") {
+      if (statusVal === "ACTIVE" || statusVal === "") {
         items.push({
           id: String(row[0]),
           type: String(row[1] || "DEBIT"),
@@ -564,6 +564,63 @@ function doGet(e) {
   } catch(err) {
     return ContentService.createTextOutput(JSON.stringify({error: err.toString()})).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function setupExecutiveSheetStyling(sheet) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["ID", "Type", "Date", "Category", "Emoji", "Note", "Amount (₹)", "Timestamp", "Status"]);
+  }
+  
+  var headerRange = sheet.getRange(1, 1, 1, 9);
+  headerRange.setBackground("#4F46E5");
+  headerRange.setFontColor("#FFFFFF");
+  headerRange.setFontWeight("bold");
+  headerRange.setFontSize(11);
+  headerRange.setHorizontalAlignment("center");
+  sheet.setFrozenRows(1);
+  
+  var maxRows = Math.max(sheet.getLastRow(), 100);
+  
+  sheet.getRange(2, 7, maxRows, 1).setNumberFormat("₹#,##0.00").setFontWeight("bold");
+  sheet.getRange(2, 8, maxRows, 1).setHorizontalAlignment("center");
+  sheet.getRange(2, 2, maxRows, 1).setHorizontalAlignment("center");
+  sheet.getRange(2, 9, maxRows, 1).setHorizontalAlignment("center");
+  
+  var statusRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(["ACTIVE", "INACTIVE"], true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, 9, maxRows, 1).setDataValidation(statusRule);
+  
+  var activeRule = SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo("ACTIVE")
+    .setBackground("#DCFCE7")
+    .setFontColor("#15803D")
+    .setRanges([sheet.getRange("I2:I" + maxRows)])
+    .build();
+    
+  var inactiveRule = SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo("INACTIVE")
+    .setBackground("#FEE2E2")
+    .setFontColor("#B91C1C")
+    .setRanges([sheet.getRange("I2:I" + maxRows)])
+    .build();
+    
+  var debitRule = SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo("DEBIT")
+    .setBackground("#FEF2F2")
+    .setFontColor("#DC2626")
+    .setRanges([sheet.getRange("B2:B" + maxRows)])
+    .build();
+    
+  var creditRule = SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo("CREDIT")
+    .setBackground("#F0FDF4")
+    .setFontColor("#16A34A")
+    .setRanges([sheet.getRange("B2:B" + maxRows)])
+    .build();
+    
+  sheet.setConditionalFormatRules([activeRule, inactiveRule, debitRule, creditRule]);
 }</code></pre>
             </div>
 
