@@ -86,6 +86,26 @@ class ExpenseApp {
   }
 
   migrateStorage() {
+    const v6Expenses = localStorage.getItem("liquid_expenses_v6");
+    const v6Credits = localStorage.getItem("liquid_credits_v6");
+
+    if (v6Expenses && (!localStorage.getItem("liquid_expenses_v7") || localStorage.getItem("liquid_expenses_v7") === "[]")) {
+      try {
+        const parsed = JSON.parse(v6Expenses);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          localStorage.setItem("liquid_expenses_v7", v6Expenses);
+        }
+      } catch (e) {}
+    }
+    if (v6Credits && (!localStorage.getItem("liquid_credits_v7") || localStorage.getItem("liquid_credits_v7") === "[]")) {
+      try {
+        const parsed = JSON.parse(v6Credits);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          localStorage.setItem("liquid_credits_v7", v6Credits);
+        }
+      } catch (e) {}
+    }
+
     if (!localStorage.getItem("liquid_expenses_v7")) {
       localStorage.setItem("liquid_exp_cats_v7", JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
       localStorage.setItem("liquid_cr_cats_v7", JSON.stringify(DEFAULT_CREDIT_CATEGORIES));
@@ -997,19 +1017,26 @@ class ExpenseApp {
 
       if (data && Array.isArray(data.data)) {
         const activeItems = data.data;
-        const newExpenses = [];
-        const newCredits = [];
+
+        if (activeItems.length === 0) {
+          this.showToast("No active entries found in Google Sheet. Your local data is kept safe! 🛡️");
+          return;
+        }
+
+        // Smart Merge: Merge sheet entries with local entries by ID (Never Wipe Local Data)
+        const expenseMap = new Map(this.expenses.map(item => [item.id, item]));
+        const creditMap = new Map(this.credits.map(item => [item.id, item]));
 
         activeItems.forEach(item => {
           if (item.type === "CREDIT") {
-            newCredits.push(item);
+            creditMap.set(item.id, item);
           } else {
-            newExpenses.push(item);
+            expenseMap.set(item.id, item);
           }
         });
 
-        this.expenses = newExpenses;
-        this.credits = newCredits;
+        this.expenses = Array.from(expenseMap.values());
+        this.credits = Array.from(creditMap.values());
 
         this.saveToStorage("liquid_expenses_v7", this.expenses);
         this.saveToStorage("liquid_credits_v7", this.credits);
@@ -1019,7 +1046,7 @@ class ExpenseApp {
         this.renderAnalytics();
         this.updateCreditVaultUI();
 
-        this.showToast(`Synced ${activeItems.length} ACTIVE entries from Google Sheet! 🚀`);
+        this.showToast(`Synced & merged ${activeItems.length} entries from Google Sheet! 🚀`);
       } else {
         this.showToast("⚠️ Invalid response from Google Sheet. Local data kept safe.");
       }
