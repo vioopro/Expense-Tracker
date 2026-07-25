@@ -507,7 +507,7 @@ class ExpenseApp {
     };
 
     this.credits.unshift(newCredit);
-    this.saveToStorage("liquid_credits_v6", this.credits);
+    this.saveToStorage("liquid_credits_v7", this.credits);
 
     this.creditAmount.value = "";
     this.creditNote.value = "";
@@ -545,12 +545,16 @@ class ExpenseApp {
       const catObj = this.expenseCategories.find(c => c.name === tx.category);
       if (catObj) tx.emoji = catObj.emoji;
 
-      this.saveToStorage("liquid_expenses_v6", this.expenses);
+      this.saveToStorage("liquid_expenses_v7", this.expenses);
       this.updateDashboard();
       this.renderActivityFeed();
       this.renderAnalytics();
       this.closeModal(this.editModal);
       this.showToast("Expense updated!");
+
+      if (this.appsScriptUrl) {
+        this.syncTransactionEditToGoogleSheets(tx);
+      }
     }
   }
 
@@ -558,11 +562,15 @@ class ExpenseApp {
     const index = this.expenses.findIndex(tx => tx.id === id);
     if (index !== -1) {
       const removed = this.expenses.splice(index, 1)[0];
-      this.saveToStorage("liquid_expenses_v6", this.expenses);
+      this.saveToStorage("liquid_expenses_v7", this.expenses);
       this.updateDashboard();
       this.renderActivityFeed();
       this.renderAnalytics();
       this.showToast(`Deleted transaction (₹${removed.amount.toFixed(2)})`);
+
+      if (this.appsScriptUrl) {
+        this.syncTransactionDeleteToGoogleSheets(removed.id);
+      }
     }
   }
 
@@ -570,9 +578,13 @@ class ExpenseApp {
     const index = this.credits.findIndex(cr => cr.id === id);
     if (index !== -1) {
       const removed = this.credits.splice(index, 1)[0];
-      this.saveToStorage("liquid_credits_v6", this.credits);
+      this.saveToStorage("liquid_credits_v7", this.credits);
       this.updateCreditVaultUI();
       this.showToast(`Removed credit entry (+₹${removed.amount.toFixed(2)})`);
+
+      if (this.appsScriptUrl) {
+        this.syncTransactionDeleteToGoogleSheets(removed.id);
+      }
     }
   }
 
@@ -861,12 +873,44 @@ class ExpenseApp {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(tx)
+        body: JSON.stringify({ action: "ADD", ...tx })
       });
       this.showToast("Synced to Google Sheets! 📊");
     } catch (err) {
       console.error("Google Sheets sync failed:", err);
       this.showToast("Sync error. Saved locally.");
+    }
+  }
+
+  async syncTransactionDeleteToGoogleSheets(id) {
+    if (!this.appsScriptUrl) return;
+
+    try {
+      await fetch(this.appsScriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "DELETE", id: id })
+      });
+      this.showToast("Delete synced to Google Sheets! 🗑️");
+    } catch (err) {
+      console.error("Google Sheets delete sync failed:", err);
+    }
+  }
+
+  async syncTransactionEditToGoogleSheets(tx) {
+    if (!this.appsScriptUrl) return;
+
+    try {
+      await fetch(this.appsScriptUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "EDIT", ...tx })
+      });
+      this.showToast("Edit synced to Google Sheets! ✏️");
+    } catch (err) {
+      console.error("Google Sheets edit sync failed:", err);
     }
   }
 

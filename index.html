@@ -453,19 +453,58 @@
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(["ID", "Type", "Date", "Category", "Emoji", "Note", "Amount (₹)", "Timestamp"]);
     }
+    
     var data = JSON.parse(e.postData.contents);
-    sheet.appendRow([
-      data.id || "",
-      data.type || "DEBIT",
-      data.date || "",
-      data.category || "",
-      data.emoji || "",
-      data.note || "",
-      data.amount || 0,
-      new Date().toISOString()
-    ]);
-    return ContentService.createTextOutput(JSON.stringify({result: "success"}))
-      .setMimeType(ContentService.MimeType.JSON);
+    var action = data.action || "ADD";
+    
+    if (action === "DELETE") {
+      var idToDelete = data.id;
+      if (idToDelete) {
+        var lastRow = sheet.getLastRow();
+        var values = sheet.getRange(1, 1, lastRow, 1).getValues();
+        for (var i = lastRow; i >= 1; i--) {
+          if (values[i - 1][0] === idToDelete) {
+            sheet.deleteRow(i);
+            break;
+          }
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({result: "deleted"})).setMimeType(ContentService.MimeType.JSON);
+    } 
+    else if (action === "EDIT") {
+      var idToEdit = data.id;
+      if (idToEdit) {
+        var lastRow = sheet.getLastRow();
+        var values = sheet.getRange(1, 1, lastRow, 1).getValues();
+        for (var i = 1; i <= lastRow; i++) {
+          if (values[i - 1][0] === idToEdit) {
+            sheet.getRange(i, 2, 1, 6).setValues([[
+              data.type || "DEBIT",
+              data.date || "",
+              data.category || "",
+              data.emoji || "",
+              data.note || "",
+              data.amount || 0
+            ]]);
+            break;
+          }
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({result: "edited"})).setMimeType(ContentService.MimeType.JSON);
+    } 
+    else {
+      sheet.appendRow([
+        data.id || "",
+        data.type || "DEBIT",
+        data.date || "",
+        data.category || "",
+        data.emoji || "",
+        data.note || "",
+        data.amount || 0,
+        new Date().toISOString()
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({result: "success"})).setMimeType(ContentService.MimeType.JSON);
+    }
   } catch(error) {
     return ContentService.createTextOutput(JSON.stringify({result: "error", error: error.toString()}))
       .setMimeType(ContentService.MimeType.JSON);
