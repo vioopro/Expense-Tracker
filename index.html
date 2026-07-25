@@ -557,7 +557,7 @@ function doGet(e) {
           category: String(row[3]).trim(),
           emoji: String(row[4] || "🧾").trim(),
           note: String(row[5] || "").trim(),
-          amount: parseFloat(row[6]) || 0,
+          amount: parseFloat(String(row[6]).replace(/[^0-9.]/g, '')) || 0,
           status: "ACTIVE"
         });
       }
